@@ -1,0 +1,1858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0d8a5c" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Storage Room" />
+  <link id="appIconLink" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='124' fill='%230d8a5c'/%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='30' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M256 128L374 196v136L256 400l-118-68V196z'/%3E%3Cpath d='M138 196l118 68 118-68'/%3E%3Cpath d='M256 264v136'/%3E%3Cpath d='M197 162l118 68'/%3E%3C/g%3E%3C/svg%3E" />
+  <link id="appleTouchIconLink" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='124' fill='%230d8a5c'/%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='30' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M256 128L374 196v136L256 400l-118-68V196z'/%3E%3Cpath d='M138 196l118 68 118-68'/%3E%3Cpath d='M256 264v136'/%3E%3Cpath d='M197 162l118 68'/%3E%3C/g%3E%3C/svg%3E" />
+  <link id="pwaManifestLink" rel="manifest" />
+  <title>Storage Room Inventory</title>
+  <!-- Inject Dynamic Web App Manifest & PNG Icon so Brave / Android allow installation -->
+  <script>
+    (function () {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        // Rounded emerald-green background matching the reference icon
+        ctx.fillStyle = '#0d8a5c';
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(0, 0, 512, 512, 124);
+        } else {
+          ctx.rect(0, 0, 512, 512);
+        }
+        ctx.fill();
+
+        // Crisp white isometric package box with top tape line
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 30;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+
+        // Outer hexagon box
+        ctx.beginPath();
+        ctx.moveTo(256, 128);
+        ctx.lineTo(374, 196);
+        ctx.lineTo(374, 332);
+        ctx.lineTo(256, 400);
+        ctx.lineTo(138, 332);
+        ctx.lineTo(138, 196);
+        ctx.closePath();
+        ctx.stroke();
+
+        // Inner Y-edges + diagonal top box seam
+        ctx.beginPath();
+        ctx.moveTo(138, 196);
+        ctx.lineTo(256, 264);
+        ctx.lineTo(374, 196);
+        ctx.moveTo(256, 264);
+        ctx.lineTo(256, 400);
+        ctx.moveTo(197, 162);
+        ctx.lineTo(315, 230);
+        ctx.stroke();
+
+        const iconPng = canvas.toDataURL('image/png');
+        const appleIcon = document.getElementById('appleTouchIconLink');
+        if (appleIcon) appleIcon.href = iconPng;
+
+        const manifest = {
+          name: 'Storage Room Inventory',
+          short_name: 'Storage Room',
+          description: 'Food inventory & barcode/QR scanner for your storage room',
+          start_url: window.location.href.split('#')[0],
+          display: 'standalone',
+          background_color: '#0f172a',
+          theme_color: '#0d8a5c',
+          icons: [
+            { src: iconPng, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+            { src: iconPng, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+          ]
+        };
+
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const manifestEl = document.getElementById('pwaManifestLink');
+        if (manifestEl) manifestEl.href = URL.createObjectURL(blob);
+      } catch (e) {}
+    })();
+  </script>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- html5-qrcode for Dual Barcode (UPC/EAN) + QR Code Scanning -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Custom styling for html5-qrcode container */
+    #reader {
+      width: 100% !important;
+      border: none !important;
+      border-radius: 1rem;
+      overflow: hidden;
+    }
+    #reader video {
+      border-radius: 1rem !important;
+      object-fit: cover !important;
+      width: 100% !important;
+    }
+    #reader__scan_region {
+      background: #0f172a;
+    }
+    #reader__dashboard {
+      padding: 0.75rem !important;
+    }
+    #reader__dashboard_section_csr button,
+    #reader__dashboard_section_swaplink {
+      background-color: #0d8a5c !important;
+      color: white !important;
+      border: none !important;
+      padding: 0.5rem 1rem !important;
+      border-radius: 0.75rem !important;
+      font-weight: 600 !important;
+      font-size: 0.875rem !important;
+      cursor: pointer !important;
+      margin-top: 0.5rem !important;
+    }
+    /* Smooth fade-in animation */
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.25s ease-out forwards;
+    }
+  </style>
+  <!-- Apply saved or system theme before render to avoid flash -->
+  <script>
+    (function () {
+      try {
+        const savedTheme = localStorage.getItem('sr_theme');
+        if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- Top Navigation / Header -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 py-3">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-[#0d8a5c] text-white flex items-center justify-center shadow-sm shrink-0">
+          <!-- Matching Custom Isometric Box SVG -->
+          <svg class="w-6 h-6" viewBox="0 0 512 512" fill="none" stroke="currentColor" stroke-width="36" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M256 128L374 196v136L256 400l-118-68V196z"/>
+            <path d="M138 196l118 68 118-68"/>
+            <path d="M256 264v136"/>
+            <path d="M197 162l118 68"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 id="appTitle" class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-tight truncate">Storage Room</h1>
+          <div class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+            <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 inline-block shrink-0"></span>
+            <span id="syncText" class="truncate">Connecting...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Action Controls: Language, Dark Mode, Setup Help, Locked Room Name -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Language Toggle (EN / EL) -->
+        <button id="langToggleBtn" type="button" class="px-2.5 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center transition active:scale-95" title="Switch Language / Αλλαγή Γλώσσας">
+          <span id="langBadgeText">EL</span>
+        </button>
+
+        <!-- Dark Mode Toggle -->
+        <button id="themeToggleBtn" type="button" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-amber-400 flex items-center justify-center transition active:scale-95" title="Toggle Dark Mode">
+          <i id="themeIconSun" data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+          <i id="themeIconMoon" data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+        </button>
+
+        <!-- Setup Guide Button -->
+        <button id="openSetupBtn" type="button" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition active:scale-95" title="Setup on Phone & PC">
+          <i data-lucide="help-circle" class="w-4 h-4"></i>
+        </button>
+
+        <!-- Locked Room Name Pill -->
+        <button id="openRoomModalBtn" type="button" class="flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 px-3 py-2 rounded-xl text-xs font-semibold transition active:scale-95 max-w-[140px] sm:max-w-[190px]">
+          <i id="headerLockIcon" data-lucide="lock" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"></i>
+          <span id="headerRoomNameDisplay" class="truncate font-bold">My Pantry</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast / Message Banner -->
+  <div id="toastContainer" class="fixed bottom-4 left-4 right-4 z-50 pointer-events-none flex flex-col items-center gap-2"></div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Left Column (Scanner + Manual Entry) -->
+      <div class="lg:col-span-5 space-y-4 sm:space-y-5 lg:sticky lg:top-20">
+
+        <!-- Scanner Card -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 text-[#0d8a5c] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <i data-lucide="scan-barcode" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h2 id="scannerHeading" class="font-bold text-slate-900 dark:text-white text-sm sm:text-base">Scan Barcode or QR</h2>
+                <p id="scannerSubheading" class="text-xs text-slate-500 dark:text-slate-400">Auto-adds & stacks (x2, x3...)</p>
+              </div>
+            </div>
+            <button id="toggleScannerBtn" type="button" class="px-3.5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm bg-[#0d8a5c] hover:bg-emerald-700 text-white shadow-sm transition active:scale-95 flex items-center gap-1.5 shrink-0">
+              <i data-lucide="camera" class="w-4 h-4"></i>
+              <span id="scannerBtnText">Start Scanner</span>
+            </button>
+          </div>
+
+          <!-- Scanner Viewport -->
+          <div id="scannerWrapper" class="hidden mt-3">
+            <div class="relative bg-slate-950 rounded-2xl overflow-hidden border border-slate-800">
+              <div id="reader"></div>
+              <div id="scannerLoadingOverlay" class="hidden absolute inset-0 bg-slate-900/80 backdrop-blur-xs flex flex-col items-center justify-center text-white p-4 text-center">
+                <div class="w-8 h-8 border-4 border-emerald-400 border-t-transparent rounded-full animate-spin mb-2"></div>
+                <p id="scannerOverlayText" class="text-sm font-medium">Looking up product...</p>
+              </div>
+            </div>
+            <div class="flex items-center justify-between mt-2.5 text-xs text-slate-500 dark:text-slate-400 px-1">
+              <span id="scannerTipText">Supports UPC, EAN & QR codes</span>
+              <button id="stopScannerBtn" type="button" class="text-rose-600 dark:text-rose-400 font-semibold hover:underline py-1">Close Camera</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Manual Add Card -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5">
+          <div class="flex items-center gap-2 mb-3">
+            <div class="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            </div>
+            <h2 id="manualHeading" class="font-bold text-slate-900 dark:text-white text-sm sm:text-base">Add Item Manually</h2>
+          </div>
+
+          <form id="manualAddForm" class="space-y-3">
+            <div>
+              <label for="manualNameInput" id="foodNameLabel" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Food Product Name *</label>
+              <input
+                type="text"
+                id="manualNameInput"
+                required
+                placeholder="e.g., Olive Oil, Canned Tomatoes, Pasta..."
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0d8a5c] focus:border-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 transition"
+              />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="manualExpiryInput" id="expiryLabel" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Expiration Date (Optional)</label>
+                <input
+                  type="date"
+                  id="manualExpiryInput"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0d8a5c] focus:border-transparent text-sm text-slate-700 dark:text-slate-200 transition"
+                />
+              </div>
+              <div class="flex items-end">
+                <button
+                  type="submit"
+                  class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-[#0d8a5c] dark:hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition active:scale-95 flex items-center justify-center gap-1.5"
+                >
+                  <i data-lucide="plus" class="w-4 h-4"></i>
+                  <span id="addBtnText">Add to Inventory</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <!-- Right Column (Inventory List) -->
+      <section class="lg:col-span-7 space-y-3">
+        <!-- Search & Filter Bar -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800 p-3.5 sm:p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2">
+              <span id="inventoryHeading">Inventory List</span>
+              <span id="totalCountBadge" class="text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2.5 py-0.5 rounded-full">0 items</span>
+            </h2>
+            <div class="relative flex-1 max-w-[200px] sm:max-w-[240px]">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input
+                type="text"
+                id="searchInput"
+                placeholder="Search food..."
+                class="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0d8a5c]"
+              />
+            </div>
+          </div>
+
+          <!-- Filter Pills -->
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <button type="button" data-filter="all" id="filterAllBtn" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#0d8a5c] text-white transition shrink-0">All Items</button>
+            <button type="button" data-filter="expiring" id="filterExpiringBtn" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition shrink-0">Expiring Soon</button>
+            <button type="button" data-filter="expired" id="filterExpiredBtn" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition shrink-0">Expired</button>
+          </div>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 sm:p-12 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="shopping-basket" class="w-6 h-6"></i>
+          </div>
+          <h3 id="emptyHeading" class="font-bold text-slate-800 dark:text-slate-200 text-sm sm:text-base">Your storage room is empty</h3>
+          <p id="emptySubtext" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto">Scan a food barcode or QR code above, or add an item manually to start tracking.</p>
+        </div>
+
+        <!-- Items List Container -->
+        <div id="inventoryList" class="space-y-2.5"></div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Modal 1: Unknown Barcode / QR Prompt -->
+  <div id="unknownBarcodeModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 dark:bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-100 dark:border-slate-800 animate-slide-up">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-950/80 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+            <i data-lucide="tag" class="w-4 h-4"></i>
+          </div>
+          <h3 id="unknownModalTitle" class="font-bold text-slate-900 dark:text-white text-base">New Code Scanned</h3>
+        </div>
+        <button type="button" id="closeUnknownModalBtn" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p id="unknownModalDesc" class="text-xs text-slate-500 dark:text-slate-400 mb-3">
+        Code <span id="scannedCodeLabel" class="font-mono font-bold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded"></span> wasn't found in the online database. Name it once and we'll remember it for future scans!
+      </p>
+      <form id="unknownBarcodeForm" class="space-y-3">
+        <div>
+          <label for="unknownFoodNameInput" id="unknownFoodLabel" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Food Name *</label>
+          <input type="text" id="unknownFoodNameInput" required placeholder="e.g., Greek Feta Cheese" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0d8a5c] text-sm" />
+        </div>
+        <div>
+          <label for="unknownExpiryInput" id="unknownExpiryLabel" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Expiration Date (Optional)</label>
+          <input type="date" id="unknownExpiryInput" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0d8a5c] text-sm" />
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" id="cancelUnknownBtn" class="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold text-sm hover:bg-slate-50 dark:hover:bg-slate-800">Cancel</button>
+          <button type="submit" id="saveUnknownBtn" class="flex-1 py-2.5 rounded-xl bg-[#0d8a5c] hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm">Save & Add</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: Edit Expiration Date -->
+  <div id="editExpiryModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 dark:bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-100 dark:border-slate-800 animate-slide-up">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="editExpiryTitle" class="font-bold text-slate-900 dark:text-white text-base">Set Expiration Date</h3>
+        <button type="button" id="closeExpiryModalBtn" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p id="editExpiryItemName" class="text-sm font-semibold text-[#0d8a5c] dark:text-emerald-400 mb-3"></p>
+      <form id="editExpiryForm" class="space-y-3">
+        <input type="date" id="editExpiryDateInput" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0d8a5c] text-sm" />
+        <div class="flex gap-2">
+          <button type="button" id="clearExpiryBtn" class="px-3 py-2.5 rounded-xl border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 font-semibold text-xs hover:bg-rose-50 dark:hover:bg-rose-950/50">Clear Date</button>
+          <button type="submit" id="saveExpiryBtn" class="flex-1 py-2.5 rounded-xl bg-[#0d8a5c] hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm">Save Date</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 3: Lockable Storage Room Name & Send/Share -->
+  <div id="roomModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 dark:bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-100 dark:border-slate-800 animate-slide-up max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/80 text-[#0d8a5c] dark:text-emerald-400 flex items-center justify-center">
+            <i data-lucide="home" class="w-4 h-4"></i>
+          </div>
+          <h3 id="roomModalTitle" class="font-bold text-slate-900 dark:text-white text-base">Storage Room Name & Share</h3>
+        </div>
+        <button type="button" id="closeRoomModalBtn" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <p id="roomModalDesc" class="text-xs text-slate-500 dark:text-slate-400 mb-3">
+        Your room name is saved permanently on this phone and locked so it never changes when you reopen the app. Use the exact same name on another device to sync!
+      </p>
+
+      <!-- Lockable Room Name Box -->
+      <div class="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl p-3.5 mb-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span id="currentRoomLabel" class="text-xs font-semibold text-slate-600 dark:text-slate-300">Room Name</span>
+          <button type="button" id="toggleRoomLockBtn" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition">
+            <i id="modalLockIcon" data-lucide="lock" class="w-3.5 h-3.5"></i>
+            <span id="modalLockText">Locked</span>
+          </button>
+        </div>
+
+        <form id="saveRoomNameForm" class="flex gap-2">
+          <input
+            type="text"
+            id="roomNameInput"
+            maxlength="40"
+            disabled
+            placeholder="e.g., Home Kitchen"
+            class="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-bold text-slate-900 dark:text-white disabled:opacity-65 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-[#0d8a5c]"
+          />
+          <button type="submit" id="saveRoomNameBtn" disabled class="px-3.5 py-2 rounded-xl bg-[#0d8a5c] hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-xs transition shrink-0">
+            Save & Lock
+          </button>
+        </form>
+        <p id="lockHintText" class="text-[11px] text-slate-400 dark:text-slate-500">Tap "Locked" above if you want to rename your room.</p>
+      </div>
+
+      <!-- Optional Cloud Sync Config (Stored Locally on Device, Safe for GitHub) -->
+      <div class="border-t border-slate-100 dark:border-slate-800 pt-3.5 mb-3.5 space-y-2">
+        <div class="flex items-center justify-between">
+          <span id="cloudConfigHeading" class="text-xs font-bold text-slate-700 dark:text-slate-300">24/7 Cloud Sync (Firebase)</span>
+          <button type="button" id="toggleCloudConfigBtn" class="text-xs font-semibold text-[#0d8a5c] dark:text-emerald-400 hover:underline">
+            Configure
+          </button>
+        </div>
+        <p id="cloudConfigStatusDesc" class="text-[11px] text-slate-500 dark:text-slate-400">
+          No cloud keys embedded in code. Paste your Firebase config here to save it privately on this device.
+        </p>
+        <div id="cloudConfigBox" class="hidden space-y-2 pt-1">
+          <textarea id="firebaseConfigInput" rows="4" placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "...", "appId": "..."}' class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-[11px] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0d8a5c]"></textarea>
+          <div class="flex gap-2">
+            <button type="button" id="clearCloudConfigBtn" class="px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 font-semibold text-xs hover:bg-rose-50 dark:hover:bg-rose-950/50">
+              Clear
+            </button>
+            <button type="button" id="saveCloudConfigBtn" class="flex-1 py-2 rounded-xl bg-[#0d8a5c] hover:bg-emerald-700 text-white font-semibold text-xs transition">
+              Save & Connect
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Send / Receive List Directly Between Phones -->
+      <div class="border-t border-slate-100 dark:border-slate-800 pt-3.5 space-y-2.5">
+        <p id="directShareLabel" class="text-xs font-bold text-slate-700 dark:text-slate-300">Send or Receive Items via Message</p>
+        <p id="directShareDesc" class="text-[11px] text-slate-500 dark:text-slate-400">Works even offline! Send your current list via WhatsApp, Viber, or SMS, or paste a list sent to you.</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="shareListBtn" class="py-2.5 px-3 rounded-xl bg-[#0d8a5c] hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            <span id="shareListBtnText">Send List</span>
+          </button>
+          <button type="button" id="toggleImportBoxBtn" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-95">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span id="importToggleBtnText">Import Received</span>
+          </button>
+        </div>
+
+        <!-- Expandable Import Textarea -->
+        <div id="importBox" class="hidden space-y-2 pt-1">
+          <textarea id="importListInput" rows="3" placeholder="Paste the list message you received here..." class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0d8a5c]"></textarea>
+          <button type="button" id="confirmImportBtn" class="w-full py-2 rounded-xl bg-slate-900 dark:bg-[#0d8a5c] text-white font-semibold text-xs hover:opacity-90 transition">
+            <span id="confirmImportBtnText">Merge Into My List</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: Cross-Device Setup Guide -->
+  <div id="setupModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 dark:bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-xl border border-slate-100 dark:border-slate-800 animate-slide-up max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/80 text-[#0d8a5c] dark:text-emerald-400 flex items-center justify-center">
+            <i data-lucide="smartphone" class="w-4 h-4"></i>
+          </div>
+          <h3 id="setupModalTitle" class="font-bold text-slate-900 dark:text-white text-base">Set Up on Any Device</h3>
+        </div>
+        <button type="button" id="closeSetupModalBtn" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div id="setupModalBody" class="space-y-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        <!-- Populated dynamically in English or Greek -->
+      </div>
+
+      <button type="button" id="doneSetupBtn" class="mt-5 w-full py-2.5 rounded-xl bg-[#0d8a5c] hover:bg-emerald-700 text-white font-semibold text-sm transition">
+        Got it!
+      </button>
+    </div>
+  </div>
+
+  <!-- Application Logic & Firebase Cloud Sync -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, collection, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // --- Internationalization (English & Greek) ---
+    const TRANSLATIONS = {
+      en: {
+        langBtn: "EL",
+        appTitle: "Storage Room",
+        connecting: "Connecting...",
+        cloudSynced: "Cloud synced (24/7)",
+        localMode: "Saved locally on device",
+        offlineQueued: (n) => `Offline (${n} pending sync)`,
+        syncingPending: "Syncing offline changes...",
+        syncNowBtn: "Sync Now",
+        scannerHeading: "Scan Barcode or QR",
+        scannerSubheading: "Auto-adds & stacks (x2, x3...)",
+        startScanner: "Start Scanner",
+        stopScanner: "Stop Scanner",
+        lookingUp: "Looking up product...",
+        scannerTip: "Supports UPC, EAN & QR codes",
+        closeCamera: "Close Camera",
+        manualHeading: "Add Item Manually",
+        foodNameLabel: "Food Product Name *",
+        foodNamePlaceholder: "e.g., Olive Oil, Canned Tomatoes, Pasta...",
+        expiryLabel: "Expiration Date (Optional)",
+        addBtnText: "Add to Inventory",
+        inventoryHeading: "Inventory List",
+        searchPlaceholder: "Search food...",
+        filterAll: "All Items",
+        filterExpiring: "Expiring Soon",
+        filterExpired: "Expired",
+        emptyHeading: "Your storage room is empty",
+        emptySubtext: "Scan a food barcode or QR code above, or add an item manually to start tracking.",
+        noMatchingItems: "No matching items",
+        noMatchingSubtext: "Try clearing your search or changing the filter.",
+        itemSingular: "item",
+        itemPlural: "items",
+        addExpiry: "Add expiry",
+        expiresToday: "Expires today",
+        expiredDaysAgo: (d) => `Expired ${d}d ago`,
+        expiresInDays: (d) => `Expires in ${d}d`,
+        expPrefix: "Exp:",
+        unknownModalTitle: "New Code Scanned",
+        unknownModalDesc: (code) => `Code <span class="font-mono font-bold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">${code}</span> wasn't found in the online database. Name it once and we'll remember it for future scans!`,
+        unknownFoodLabel: "Food Name *",
+        unknownFoodPlaceholder: "e.g., Greek Feta Cheese",
+        unknownExpiryLabel: "Expiration Date (Optional)",
+        cancelBtn: "Cancel",
+        saveAddBtn: "Save & Add",
+        editExpiryTitle: "Set Expiration Date",
+        clearDateBtn: "Clear Date",
+        saveDateBtn: "Save Date",
+        roomModalTitle: "Storage Room Name & Share",
+        roomModalDesc: "Your room name is saved permanently on this phone and locked so it never changes when you reopen the app. Use the exact same name on another device to sync!",
+        currentRoomLabel: "Room Name",
+        lockedText: "Locked",
+        unlockedText: "Unlocked",
+        saveLockBtn: "Save & Lock",
+        lockHintLocked: 'Tap "Locked" above if you want to rename your room.',
+        lockHintUnlocked: 'Enter your room name and tap "Save & Lock".',
+        roomNamePlaceholder: "e.g., Home Kitchen",
+        directShareLabel: "Send or Receive Items via Message",
+        directShareDesc: "Works even offline! Send your current list via WhatsApp, Viber, or SMS, or paste a list sent to you.",
+        shareListBtnText: "Send List",
+        importToggleBtnText: "Import Received",
+        importPlaceholder: "Paste the list message you received here...",
+        confirmImportBtnText: "Merge Into My List",
+        setupModalTitle: "Set Up on Any Device",
+        gotItBtn: "Got it!",
+        toastAdded: (name) => `Added "${name}" to list`,
+        toastStacked: (name, qty) => `Stacked "${name}" (x${qty})`,
+        toastRemoved: (name) => `Removed "${name}"`,
+        toastExpiryUpdated: "Expiration date updated",
+        toastRoomLocked: (name) => `Room locked as "${name}"`,
+        toastEnterRoomName: "Please enter a room name",
+        toastCameraError: "Could not access camera. Ensure HTTPS & camera permissions are allowed.",
+        toastListEmpty: "Your list is empty—add items first!",
+        toastListCopied: "List copied! Paste it in WhatsApp, Viber, or SMS.",
+        toastImported: (count) => `Merged ${count} item(s) into your list!`,
+        toastImportEmpty: "No valid items found in pasted text.",
+        cloudConfigHeading: "24/7 Cloud Sync (Firebase)",
+        configureBtn: "Configure",
+        cloudConfigMissingDesc: "No cloud keys embedded in code. Paste your Firebase config here to save it privately on this device.",
+        cloudConfigSavedDesc: "Firebase config saved locally on this device.",
+        clearCloudBtn: "Clear",
+        saveCloudBtn: "Save & Connect",
+        toastCloudSaved: "Firebase config saved! Connecting...",
+        toastCloudCleared: "Cloud config cleared. Running in local mode.",
+        toastCloudInvalid: "Invalid Firebase config format. Paste the JSON or JS object.",
+        setupHtml: `
+          <div class="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
+            <h4 class="font-bold text-slate-900 dark:text-white mb-1">1. Phone & Tablet (Brave / Safari / Chrome)</h4>
+            <p>Open your hosted <strong>HTTPS</strong> link, tap the browser menu (<strong>⋮</strong> or <strong>Share</strong>) &rarr; <strong>Add to Home Screen</strong>. Everything saves locally on your phone even offline!</p>
+          </div>
+          <div class="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
+            <h4 class="font-bold text-slate-900 dark:text-white mb-1">2. Lock Your Room Name</h4>
+            <p>Tap your room button in the top-right corner, unlock it, type a name (like <strong>Home Kitchen</strong>), and tap <strong>Save &amp; Lock</strong>. Enter the exact same name on other devices to sync, or use <strong>Send List</strong> to share via Viber/WhatsApp.</p>
+          </div>
+          <div class="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
+            <h4 class="font-bold text-slate-900 dark:text-white mb-1">3. Laptop & Desktop PC (24/7 Ready)</h4>
+            <p>Open in Chrome or Edge &rarr; click the <strong>Install</strong> icon in the address bar. On Windows, press <code class="bg-slate-200 dark:bg-slate-700 px-1 rounded">Win + R</code>, type <code class="bg-slate-200 dark:bg-slate-700 px-1 rounded">shell:startup</code>, and drop the shortcut inside so it starts automatically.</p>
+          </div>
+        `
+      },
+      el: {
+        langBtn: "EN",
+        appTitle: "Αποθήκη Τροφίμων",
+        connecting: "Σύνδεση...",
+        cloudSynced: "Συγχρονισμένο (24/7)",
+        localMode: "Αποθηκευμένο στο κινητό",
+        offlineQueued: (n) => `Εκτός σύνδεσης (${n} σε αναμονή)`,
+        syncingPending: "Συγχρονισμός αλλαγών...",
+        syncNowBtn: "Συγχρονισμός Τώρα",
+        scannerHeading: "Σάρωση Barcode ή QR",
+        scannerSubheading: "Αυτόματη προσθήκη (x2, x3...)",
+        startScanner: "Έναρξη Κάμερας",
+        stopScanner: "Διακοπή",
+        lookingUp: "Αναζήτηση προϊόντος...",
+        scannerTip: "Υποστηρίζει UPC, EAN & QR codes",
+        closeCamera: "Κλείσιμο Κάμερας",
+        manualHeading: "Χειροκίνητη Προσθήκη",
+        foodNameLabel: "Όνομα Τροφίμου *",
+        foodNamePlaceholder: "π.χ. Ελαιόλαδο, Ντοματοπολτός, Μακαρόνια...",
+        expiryLabel: "Ημερομηνία Λήξης (Προαιρετικό)",
+        addBtnText: "Προσθήκη στη Λίστα",
+        inventoryHeading: "Λίστα Αποθήκης",
+        searchPlaceholder: "Αναζήτηση τροφίμου...",
+        filterAll: "Όλα",
+        filterExpiring: "Λήγουν Σύντομα",
+        filterExpired: "Ληγμένα",
+        emptyHeading: "Η αποθήκη σας είναι άδεια",
+        emptySubtext: "Σαρώστε ένα barcode/QR παραπάνω ή προσθέστε ένα τρόφιμο χειροκίνητα.",
+        noMatchingItems: "Δεν βρέθηκαν προϊόντα",
+        noMatchingSubtext: "Δοκιμάστε να καθαρίσετε την αναζήτηση ή το φίλτρο.",
+        itemSingular: "είδος",
+        itemPlural: "είδη",
+        addExpiry: "Ημ. λήξης",
+        expiresToday: "Λήγει σήμερα",
+        expiredDaysAgo: (d) => `Έληξε πριν ${d} μέρες`,
+        expiresInDays: (d) => `Λήγει σε ${d} μέρες`,
+        expPrefix: "Λήξη:",
+        unknownModalTitle: "Νέος Κωδικός",
+        unknownModalDesc: (code) => `Ο κωδικός <span class="font-mono font-bold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">${code}</span> δεν βρέθηκε. Ονομάστε τον μία φορά και θα τον θυμόμαστε στο μέλλον!`,
+        unknownFoodLabel: "Όνομα Τροφίμου *",
+        unknownFoodPlaceholder: "π.χ. Φέτα Ελληνική",
+        unknownExpiryLabel: "Ημερομηνία Λήξης (Προαιρετικό)",
+        cancelBtn: "Ακύρωση",
+        saveAddBtn: "Αποθήκευση",
+        editExpiryTitle: "Ορισμός Ημερομηνίας Λήξης",
+        clearDateBtn: "Διαγραφή",
+        saveDateBtn: "Αποθήκευση",
+        roomModalTitle: "Όνομα Αποθήκης & Αποστολή",
+        roomModalDesc: "Το όνομα της αποθήκης αποθηκεύεται μόνιμα στο κινητό σας και μένει κλειδωμένο. Βάλτε το ίδιο όνομα σε άλλο κινητό για συγχρονισμό!",
+        currentRoomLabel: "Όνομα Αποθήκης",
+        lockedText: "Κλειδωμένο",
+        unlockedText: "Ξεκλείδωτο",
+        saveLockBtn: "Αποθήκευση & Κλείδωμα",
+        lockHintLocked: 'Πατήστε «Κλειδωμένο» παραπάνω αν θέλετε να αλλάξετε όνομα.',
+        lockHintUnlocked: 'Γράψτε το όνομα και πατήστε «Αποθήκευση & Κλείδωμα».',
+        roomNamePlaceholder: "π.χ. Αποθήκη Σπιτιού",
+        directShareLabel: "Αποστολή ή Λήψη Λίστας με Μήνυμα",
+        directShareDesc: "Λειτουργεί και χωρίς ίντερνετ! Στείλτε τη λίστα μέσω Viber, WhatsApp ή SMS, ή επικολλήστε μια λίστα που λάβατε.",
+        shareListBtnText: "Αποστολή Λίστας",
+        importToggleBtnText: "Εισαγωγή Λίστας",
+        importPlaceholder: "Επικολλήστε εδώ το μήνυμα με τη λίστα που λάβατε...",
+        confirmImportBtnText: "Προσθήκη στη Λίστα μου",
+        setupModalTitle: "Εγκατάσταση σε Κάθε Συσκευή",
+        gotItBtn: "Το κατάλαβα!",
+        toastAdded: (name) => `Προστέθηκε: "${name}"`,
+        toastStacked: (name, qty) => `Ενημερώθηκε: "${name}" (x${qty})`,
+        toastRemoved: (name) => `Διαγράφηκε: "${name}"`,
+        toastExpiryUpdated: "Η ημερομηνία λήξης ενημερώθηκε",
+        toastRoomLocked: (name) => `Η αποθήκη κλειδώθηκε ως "${name}"`,
+        toastEnterRoomName: "Παρακαλώ γράψτε ένα όνομα αποθήκης",
+        toastCameraError: "Δεν ήταν δυνατή η πρόσβαση στην κάμερα. Βεβαιωθείτε ότι έχετε δώσει άδεια.",
+        toastListEmpty: "Η λίστα σας είναι άδεια!",
+        toastListCopied: "Η λίστα αντιγράφηκε! Κάντε επικόλληση σε Viber, WhatsApp ή SMS.",
+        toastImported: (count) => `Προστέθηκαν ${count} προϊόντα στη λίστα σας!`,
+        toastImportEmpty: "Δεν βρέθηκαν έγκυρα προϊόντα στο κείμενο.",
+        cloudConfigHeading: "Συγχρονισμός Cloud 24/7 (Firebase)",
+        configureBtn: "Ρύθμιση",
+        cloudConfigMissingDesc: "Δεν υπάρχουν κλειδιά στον κώδικα. Επικολλήστε εδώ το Firebase config για τοπική αποθήκευση στη συσκευή.",
+        cloudConfigSavedDesc: "Το Firebase config είναι αποθηκευμένο τοπικά στη συσκευή.",
+        clearCloudBtn: "Διαγραφή",
+        saveCloudBtn: "Αποθήκευση & Σύνδεση",
+        toastCloudSaved: "Αποθηκεύτηκε! Γίνεται σύνδεση...",
+        toastCloudCleared: "Οι ρυθμίσεις cloud διαγράφηκαν.",
+        toastCloudInvalid: "Μη έγκυρη μορφή Firebase config.",
+        setupHtml: `
+          <div class="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
+            <h4 class="font-bold text-slate-900 dark:text-white mb-1">1. Κινητό & Tablet (Brave / Safari / Chrome)</h4>
+            <p>Ανοίξτε τον σύνδεσμο του Netlify, πατήστε το μενού (<strong>⋮</strong> ή <strong>Κοινή χρήση</strong>) &rarr; <strong>Προσθήκη στην αρχική οθόνη</strong>. Τα δεδομένα αποθηκεύονται τοπικά στο κινητό ακόμα και χωρίς ίντερνετ!</p>
+          </div>
+          <div class="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
+            <h4 class="font-bold text-slate-900 dark:text-white mb-1">2. Κλείδωμα Ονόματος Αποθήκης</h4>
+            <p>Πατήστε το κουμπί της αποθήκης πάνω δεξιά, ξεκλειδώστε το, βάλτε ένα όνομα (π.χ. <strong>Αποθήκη Σπιτιού</strong>) και πατήστε <strong>Αποθήκευση &amp; Κλείδωμα</strong>. Βάλτε το ίδιο όνομα και στο άλλο κινητό ή στείλτε τη λίστα μέσω Viber/WhatsApp.</p>
+          </div>
+          <div class="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
+            <h4 class="font-bold text-slate-900 dark:text-white mb-1">3. Laptop & Υπολογιστής (24/7)</h4>
+            <p>Ανοίξτε τη σελίδα σε Chrome ή Edge &rarr; πατήστε <strong>Εγκατάσταση</strong> στη γραμμή διευθύνσεων. Στα Windows πατήστε <code class="bg-slate-200 dark:bg-slate-700 px-1 rounded">Win + R</code>, γράψτε <code class="bg-slate-200 dark:bg-slate-700 px-1 rounded">shell:startup</code> και βάλτε μέσα τη συντόμευση.</p>
+          </div>
+        `
+      }
+    };
+
+    let currentLang = 'en';
+    try {
+      const savedLang = localStorage.getItem('sr_lang');
+      if (savedLang === 'el' || savedLang === 'en') {
+        currentLang = savedLang;
+      } else if (navigator.language && navigator.language.toLowerCase().startsWith('el')) {
+        currentLang = 'el';
+      }
+    } catch (e) {}
+
+    function t(key, ...args) {
+      const val = TRANSLATIONS[currentLang][key] ?? TRANSLATIONS.en[key];
+      return typeof val === 'function' ? val(...args) : val;
+    }
+
+    function applyLanguage() {
+      document.documentElement.lang = currentLang;
+      document.getElementById('langBadgeText').textContent = t('langBtn');
+      document.getElementById('appTitle').textContent = t('appTitle');
+      document.getElementById('scannerHeading').textContent = t('scannerHeading');
+      document.getElementById('scannerSubheading').textContent = t('scannerSubheading');
+      document.getElementById('scannerBtnText').textContent = isScanning ? t('stopScanner') : t('startScanner');
+      document.getElementById('scannerOverlayText').textContent = t('lookingUp');
+      document.getElementById('scannerTipText').textContent = t('scannerTip');
+      document.getElementById('stopScannerBtn').textContent = t('closeCamera');
+      document.getElementById('manualHeading').textContent = t('manualHeading');
+      document.getElementById('foodNameLabel').textContent = t('foodNameLabel');
+      document.getElementById('manualNameInput').placeholder = t('foodNamePlaceholder');
+      document.getElementById('expiryLabel').textContent = t('expiryLabel');
+      document.getElementById('addBtnText').textContent = t('addBtnText');
+      document.getElementById('inventoryHeading').textContent = t('inventoryHeading');
+      document.getElementById('searchInput').placeholder = t('searchPlaceholder');
+      document.getElementById('filterAllBtn').textContent = t('filterAll');
+      document.getElementById('filterExpiringBtn').textContent = t('filterExpiring');
+      document.getElementById('filterExpiredBtn').textContent = t('filterExpired');
+      document.getElementById('unknownModalTitle').textContent = t('unknownModalTitle');
+      document.getElementById('unknownFoodLabel').textContent = t('unknownFoodLabel');
+      document.getElementById('unknownFoodNameInput').placeholder = t('unknownFoodPlaceholder');
+      document.getElementById('unknownExpiryLabel').textContent = t('unknownExpiryLabel');
+      document.getElementById('cancelUnknownBtn').textContent = t('cancelBtn');
+      document.getElementById('saveUnknownBtn').textContent = t('saveAddBtn');
+      document.getElementById('editExpiryTitle').textContent = t('editExpiryTitle');
+      document.getElementById('clearExpiryBtn').textContent = t('clearDateBtn');
+      document.getElementById('saveExpiryBtn').textContent = t('saveDateBtn');
+      document.getElementById('roomModalTitle').textContent = t('roomModalTitle');
+      document.getElementById('roomModalDesc').textContent = t('roomModalDesc');
+      document.getElementById('currentRoomLabel').textContent = t('currentRoomLabel');
+      document.getElementById('roomNameInput').placeholder = t('roomNamePlaceholder');
+      document.getElementById('saveRoomNameBtn').textContent = t('saveLockBtn');
+      document.getElementById('directShareLabel').textContent = t('directShareLabel');
+      document.getElementById('directShareDesc').textContent = t('directShareDesc');
+      document.getElementById('shareListBtnText').textContent = t('shareListBtnText');
+      document.getElementById('importToggleBtnText').textContent = t('importToggleBtnText');
+      document.getElementById('importListInput').placeholder = t('importPlaceholder');
+      document.getElementById('confirmImportBtnText').textContent = t('confirmImportBtnText');
+      document.getElementById('cloudConfigHeading').textContent = t('cloudConfigHeading');
+      document.getElementById('toggleCloudConfigBtn').textContent = t('configureBtn');
+      document.getElementById('cloudConfigStatusDesc').textContent = getStoredFirebaseConfig() ? t('cloudConfigSavedDesc') : t('cloudConfigMissingDesc');
+      document.getElementById('clearCloudConfigBtn').textContent = t('clearCloudBtn');
+      document.getElementById('saveCloudConfigBtn').textContent = t('saveCloudBtn');
+      document.getElementById('setupModalTitle').textContent = t('setupModalTitle');
+      document.getElementById('setupModalBody').innerHTML = t('setupHtml');
+      document.getElementById('doneSetupBtn').textContent = t('gotItBtn');
+      updateSyncStatus(isCloudConnected);
+      updateRoomUI();
+      renderInventory();
+    }
+
+    // --- Firebase Configuration (Zero Hardcoded Keys — Safe for Public GitHub) ---
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'storage-room-food-app';
+
+    function parseFirebaseConfigInput(raw) {
+      if (!raw || !raw.trim()) return null;
+      const trimmed = raw.trim();
+      try {
+        return JSON.parse(trimmed);
+      } catch (e) {
+        // Also support pasting the JS object literal directly from Firebase Console
+        const start = trimmed.indexOf('{');
+        const end = trimmed.lastIndexOf('}');
+        if (start !== -1 && end > start) {
+          const objBody = trimmed.slice(start, end + 1)
+            .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+            .replace(/'/g, '"');
+          return JSON.parse(objBody);
+        }
+      }
+      return null;
+    }
+
+    function getStoredFirebaseConfig() {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        try {
+          return JSON.parse(__firebase_config);
+        } catch (e) {}
+      }
+      try {
+        const saved = localStorage.getItem('sr_firebase_config');
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return null;
+    }
+
+    let firebaseConfig = getStoredFirebaseConfig();
+
+    // --- Lockable Room Name Management ---
+    function slugifyRoomKey(name) {
+      const cleaned = (name || 'My Pantry').trim().toLowerCase();
+      // Support Greek & Latin characters cleanly into a safe Firestore ID
+      let hash = 0;
+      for (let i = 0; i < cleaned.length; i++) {
+        hash = ((hash << 5) - hash) + cleaned.charCodeAt(i);
+        hash |= 0;
+      }
+      const asciiSlug = cleaned.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+      return (asciiSlug ? asciiSlug + '-' : 'room-') + Math.abs(hash).toString(36);
+    }
+
+    let currentRoomName = 'My Pantry';
+    let isRoomLocked = true;
+    try {
+      const savedName = localStorage.getItem('sr_room_name');
+      if (savedName && savedName.trim()) {
+        currentRoomName = savedName.trim();
+      }
+      const savedLocked = localStorage.getItem('sr_room_locked');
+      if (savedLocked !== null) {
+        isRoomLocked = savedLocked === 'true';
+      }
+    } catch (e) {}
+    let currentRoomId = slugifyRoomKey(currentRoomName);
+
+    // --- Application State (Backed by localStorage + Firestore Offline Queue) ---
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let isCloudConnected = false;
+    let isSyncingQueue = false;
+    let inventoryItems = [];
+    let customBarcodes = {};
+    let pendingOps = [];
+    let currentFilter = 'all';
+    let searchQuery = '';
+    let unsubscribeItems = null;
+    let unsubscribeBarcodes = null;
+
+    // Scanner State
+    let html5QrCode = null;
+    let isScanning = false;
+    let isProcessingScan = false;
+    let lastScannedCode = '';
+    let lastScanTime = 0;
+    let pendingUnknownCode = '';
+    let editingExpiryItemId = null;
+
+    // --- Local Storage & Offline Sync Queue Helpers ---
+    function loadLocalData() {
+      try {
+        const rawItems = localStorage.getItem(`sr_items_${currentRoomId}`);
+        inventoryItems = rawItems ? JSON.parse(rawItems) : [];
+        const rawBarcodes = localStorage.getItem(`sr_barcodes_${currentRoomId}`);
+        customBarcodes = rawBarcodes ? JSON.parse(rawBarcodes) : {};
+        const rawQueue = localStorage.getItem(`sr_queue_${currentRoomId}`);
+        pendingOps = rawQueue ? JSON.parse(rawQueue) : [];
+      } catch (e) {
+        inventoryItems = [];
+        customBarcodes = {};
+        pendingOps = [];
+      }
+    }
+
+    function saveLocalData() {
+      try {
+        localStorage.setItem(`sr_items_${currentRoomId}`, JSON.stringify(inventoryItems));
+        localStorage.setItem(`sr_barcodes_${currentRoomId}`, JSON.stringify(customBarcodes));
+        localStorage.setItem(`sr_queue_${currentRoomId}`, JSON.stringify(pendingOps));
+      } catch (e) {}
+    }
+
+    function enqueueOfflineOp(op) {
+      pendingOps.push({ ...op, ts: Date.now() });
+      saveLocalData();
+      updateSyncStatus(isCloudConnected && navigator.onLine);
+    }
+
+    loadLocalData();
+
+    // --- Sound Effect ---
+    function playBeep() {
+      try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(880, audioCtx.currentTime);
+        gainNode.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.14);
+        oscillator.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        oscillator.start();
+        oscillator.stop(audioCtx.currentTime + 0.14);
+      } catch (e) {}
+    }
+
+    // --- Toast Notification Helper ---
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const bgClass = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : type === 'warning'
+          ? 'bg-amber-600 text-white'
+          : 'bg-slate-900 dark:bg-emerald-600 text-white';
+
+      toast.className = `${bgClass} px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-semibold flex items-center gap-2 animate-slide-up max-w-md text-center`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 2800);
+    }
+
+    // --- Update Sync & Room UI ---
+    function updateSyncStatus(connected) {
+      const online = navigator.onLine && connected;
+      isCloudConnected = online;
+      const dot = document.getElementById('syncDot');
+      const text = document.getElementById('syncText');
+      if (isSyncingQueue) {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse inline-block shrink-0';
+        text.textContent = t('syncingPending');
+      } else if (online && pendingOps.length === 0) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block shrink-0';
+        text.textContent = t('cloudSynced');
+      } else if (pendingOps.length > 0) {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500 inline-block shrink-0';
+        text.textContent = t('offlineQueued', pendingOps.length);
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-blue-500 inline-block shrink-0';
+        text.textContent = t('localMode');
+      }
+    }
+
+    // Flush queued offline changes to Firestore as soon as internet returns
+    async function flushOfflineQueue() {
+      if (!db || !currentUser || !navigator.onLine || isSyncingQueue || pendingOps.length === 0) {
+        return;
+      }
+      isSyncingQueue = true;
+      updateSyncStatus(true);
+
+      const itemsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomId}_items`);
+
+      try {
+        while (pendingOps.length > 0 && navigator.onLine) {
+          const op = pendingOps[0];
+          if (op.type === 'upsert') {
+            const localItem = inventoryItems.find(i => i.id === op.localId || normalizeFoodName(i.name) === op.normalizedName);
+            if (localItem) {
+              if (!localItem.id.startsWith('local_')) {
+                const itemRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomId}_items`, localItem.id);
+                await setDoc(itemRef, {
+                  name: localItem.name,
+                  normalizedName: op.normalizedName,
+                  quantity: localItem.quantity || 1,
+                  expiryDate: localItem.expiryDate || '',
+                  barcode: localItem.barcode || '',
+                  updatedAt: serverTimestamp(),
+                  updatedAtMs: localItem.updatedAtMs || Date.now()
+                }, { merge: true });
+              } else {
+                const docRef = await addDoc(itemsCol, {
+                  name: localItem.name,
+                  normalizedName: op.normalizedName,
+                  quantity: localItem.quantity || 1,
+                  expiryDate: localItem.expiryDate || '',
+                  barcode: localItem.barcode || '',
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp(),
+                  updatedAtMs: localItem.updatedAtMs || Date.now()
+                });
+                localItem.id = docRef.id;
+              }
+            }
+          } else if (op.type === 'delete') {
+            if (op.docId && !op.docId.startsWith('local_')) {
+              const itemRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomId}_items`, op.docId);
+              await deleteDoc(itemRef);
+            }
+          } else if (op.type === 'barcode') {
+            const codeRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomId}_barcodes`, encodeURIComponent(op.code));
+            await setDoc(codeRef, {
+              code: op.code,
+              name: op.name,
+              updatedAt: serverTimestamp()
+            });
+          }
+
+          pendingOps.shift();
+          saveLocalData();
+        }
+      } catch (err) {
+        console.warn('Paused offline queue sync, will retry when online:', err);
+      } finally {
+        isSyncingQueue = false;
+        updateSyncStatus(navigator.onLine && Boolean(currentUser));
+      }
+    }
+
+    function updateRoomUI() {
+      document.getElementById('headerRoomNameDisplay').textContent = currentRoomName;
+      const roomInput = document.getElementById('roomNameInput');
+      const saveBtn = document.getElementById('saveRoomNameBtn');
+      const lockBtn = document.getElementById('toggleRoomLockBtn');
+      const lockText = document.getElementById('modalLockText');
+      const lockHint = document.getElementById('lockHintText');
+
+      if (document.activeElement !== roomInput) {
+        roomInput.value = currentRoomName;
+      }
+
+      if (isRoomLocked) {
+        roomInput.disabled = true;
+        saveBtn.disabled = true;
+        lockBtn.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 transition';
+        lockText.textContent = t('lockedText');
+        lockHint.textContent = t('lockHintLocked');
+      } else {
+        roomInput.disabled = false;
+        saveBtn.disabled = false;
+        lockBtn.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 transition';
+        lockText.textContent = t('unlockedText');
+        lockHint.textContent = t('lockHintUnlocked');
+      }
+    }
+
+    // --- Subscribe to Firestore Room Collections ---
+    function subscribeToRoom(roomId) {
+      if (unsubscribeItems) unsubscribeItems();
+      if (unsubscribeBarcodes) unsubscribeBarcodes();
+
+      if (!db || !currentUser) return;
+
+      const itemsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${roomId}_items`);
+      unsubscribeItems = onSnapshot(itemsCol, (snapshot) => {
+        const cloudItems = [];
+        snapshot.forEach((docSnap) => {
+          cloudItems.push({ id: docSnap.id, ...docSnap.data() });
+        });
+
+        // Merge cloud items with any unsynced local-only items so offline additions are never lost
+        const unsyncedLocalItems = inventoryItems.filter(i => i.id.startsWith('local_'));
+        const mergedMap = new Map();
+
+        for (const cItem of cloudItems) {
+          mergedMap.set(normalizeFoodName(cItem.name), cItem);
+        }
+        for (const lItem of unsyncedLocalItems) {
+          const key = normalizeFoodName(lItem.name);
+          if (mergedMap.has(key)) {
+            const existing = mergedMap.get(key);
+            if ((lItem.updatedAtMs || 0) > (existing.updatedAtMs || 0)) {
+              mergedMap.set(key, { ...existing, quantity: lItem.quantity, expiryDate: lItem.expiryDate || existing.expiryDate, updatedAtMs: lItem.updatedAtMs });
+            }
+          } else {
+            mergedMap.set(key, lItem);
+          }
+        }
+
+        inventoryItems = Array.from(mergedMap.values());
+        saveLocalData();
+        renderInventory();
+        updateSyncStatus(navigator.onLine);
+      }, (error) => {
+        console.error('Firestore items listener error:', error);
+        updateSyncStatus(false);
+      });
+
+      const barcodesCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${roomId}_barcodes`);
+      unsubscribeBarcodes = onSnapshot(barcodesCol, (snapshot) => {
+        const map = {};
+        snapshot.forEach((docSnap) => {
+          map[docSnap.id] = docSnap.data().name;
+        });
+        customBarcodes = { ...customBarcodes, ...map };
+        saveLocalData();
+      }, (error) => {
+        console.error('Firestore barcodes listener error:', error);
+      });
+
+      // Push any queued offline edits immediately upon connecting
+      flushOfflineQueue();
+    }
+
+    // --- Initialize Firebase Auth & Firestore ---
+    async function initFirebase() {
+      if (!firebaseConfig) {
+        updateSyncStatus(false);
+        return;
+      }
+      try {
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          if (user) {
+            updateSyncStatus(true);
+            subscribeToRoom(currentRoomId);
+          } else {
+            updateSyncStatus(false);
+          }
+        });
+      } catch (err) {
+        console.warn('Cloud sync unavailable, running in local device mode:', err);
+        updateSyncStatus(false);
+      }
+    }
+
+    // --- Core Inventory Operations (Local + Cloud Sync) ---
+    function normalizeFoodName(name) {
+      return name.trim().toLowerCase().replace(/\s+/g, ' ');
+    }
+
+    async function addOrStackFoodItem(rawName, expiryDate = '', barcode = '') {
+      const cleanName = rawName.trim();
+      if (!cleanName) return;
+
+      const normalized = normalizeFoodName(cleanName);
+      const existing = inventoryItems.find(item => normalizeFoodName(item.name) === normalized);
+
+      if (existing) {
+        const newQty = (existing.quantity || 1) + 1;
+        const updatedExpiry = expiryDate || existing.expiryDate || '';
+
+        existing.quantity = newQty;
+        existing.expiryDate = updatedExpiry;
+        existing.updatedAtMs = Date.now();
+        saveLocalData();
+        renderInventory();
+        showToast(t('toastStacked', existing.name, newQty));
+
+        if (db && currentUser && navigator.onLine && !existing.id.startsWith('local_')) {
+          try {
+            const itemRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomId}_items`, existing.id);
+            await updateDoc(itemRef, {
+              quantity: newQty,
+              expiryDate: updatedExpiry,
+              updatedAt: serverTimestamp(),
+              updatedAtMs: Date.now()
+            });
+            return;
+          } catch (e) {
+            console.warn('Cloud update queued for later:', e);
+          }
+        }
+        enqueueOfflineOp({ type: 'upsert', localId: existing.id, normalizedName: normalized });
+      } else {
+        const tempId = 'local_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+        const newItem = {
+          id: tempId,
+          name: cleanName,
+          normalizedName: normalized,
+          quantity: 1,
+          expiryDate: expiryDate || '',
+          barcode: barcode || '',
+          createdAtMs: Date.now(),
+          updatedAtMs: Date.now()
+        };
+
+        inventoryItems.unshift(newItem);
+        saveLocalData();
+        renderInventory();
+        showToast(t('toastAdded', cleanName));
+
+        if (db && currentUser && navigator.onLine) {
+          try {
+            const itemsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomId}_items`);
+            const docRef = await addDoc(itemsCol, {
+              name: cleanName,
+              normalizedName: normalized,
+              quantity: 1,
+              expiryDate: expiryDate || '',
+              barcode: barcode || '',
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+              updatedAtMs: Date.now()
+            });
+            newItem.id = docRef.id;
+            saveLocalData();
+            return;
+          } catch (e) {
+            console.warn('Cloud add queued for later:', e);
+          }
+        }
+        enqueueOfflineOp({ type: 'upsert', localId: tempId, normalizedName: normalized });
+      }
+    }
+
+    async function adjustItemQuantity(itemId, delta) {
+      const item = inventoryItems.find(i => i.id === itemId);
+      if (!item) return;
+
+      const newQty = (item.quantity || 1) + delta;
+      if (newQty <= 0) {
+        await deleteInventoryItem(itemId);
+        return;
+      }
+
+      item.quantity = newQty;
+      item.updatedAtMs = Date.now();
+      saveLocalData();
+      renderInventory();
+
+      if (db && currentUser && navigator.onLine && !itemId.startsWith('local_')) {
+        try {
+          const itemRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomId}_items`, itemId);
+          await updateDoc(itemRef, {
+            quantity: newQty,
+            updatedAt: serverTimestamp(),
+            updatedAtMs: Date.now()
+          });
+          return;
+        } catch (e) {}
+      }
+      enqueueOfflineOp({ type: 'upsert', localId: item.id, normalizedName: normalizeFoodName(item.name) });
+    }
+
+    async function deleteInventoryItem(itemId) {
+      const item = inventoryItems.find(i => i.id === itemId);
+      inventoryItems = inventoryItems.filter(i => i.id !== itemId);
+      saveLocalData();
+      renderInventory();
+      if (item) showToast(t('toastRemoved', item.name), 'warning');
+
+      if (db && currentUser && navigator.onLine && !itemId.startsWith('local_')) {
+        try {
+          const itemRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomId}_items`, itemId);
+          await deleteDoc(itemRef);
+          return;
+        } catch (e) {}
+      }
+      if (!itemId.startsWith('local_')) {
+        enqueueOfflineOp({ type: 'delete', docId: itemId });
+      }
+    }
+
+    async function updateItemExpirationDate(itemId, newDate) {
+      const item = inventoryItems.find(i => i.id === itemId);
+      if (item) {
+        item.expiryDate = newDate || '';
+        item.updatedAtMs = Date.now();
+        saveLocalData();
+        renderInventory();
+      }
+      showToast(t('toastExpiryUpdated'));
+
+      if (db && currentUser && navigator.onLine && !itemId.startsWith('local_')) {
+        try {
+          const itemRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomId}_items`, itemId);
+          await updateDoc(itemRef, {
+            expiryDate: newDate || '',
+            updatedAt: serverTimestamp(),
+            updatedAtMs: Date.now()
+          });
+          return;
+        } catch (e) {}
+      }
+      if (item) {
+        enqueueOfflineOp({ type: 'upsert', localId: item.id, normalizedName: normalizeFoodName(item.name) });
+      }
+    }
+
+    async function saveCustomBarcodeMapping(code, foodName) {
+      customBarcodes[code] = foodName;
+      saveLocalData();
+      if (db && currentUser && navigator.onLine) {
+        try {
+          const codeRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomId}_barcodes`, encodeURIComponent(code));
+          await setDoc(codeRef, {
+            code: code,
+            name: foodName,
+            updatedAt: serverTimestamp()
+          });
+          return;
+        } catch (e) {}
+      }
+      enqueueOfflineOp({ type: 'barcode', code, name: foodName });
+    }
+
+    // --- Expiration Status Helper ---
+    function getExpirationStatus(expiryDateStr) {
+      if (!expiryDateStr) return { status: 'none', label: t('addExpiry'), daysLeft: null };
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const [y, m, d] = expiryDateStr.split('-').map(Number);
+      const expDate = new Date(y, m - 1, d);
+      const diffDays = Math.round((expDate - today) / (1000 * 60 * 60 * 24));
+
+      if (diffDays < 0) {
+        return { status: 'expired', label: t('expiredDaysAgo', Math.abs(diffDays)), daysLeft: diffDays };
+      } else if (diffDays === 0) {
+        return { status: 'expiring', label: t('expiresToday'), daysLeft: 0 };
+      } else if (diffDays <= 7) {
+        return { status: 'expiring', label: t('expiresInDays', diffDays), daysLeft: diffDays };
+      } else {
+        return { status: 'good', label: `${t('expPrefix')} ${expiryDateStr}`, daysLeft: diffDays };
+      }
+    }
+
+    // --- Render Inventory List ---
+    function renderInventory() {
+      const listEl = document.getElementById('inventoryList');
+      const emptyEl = document.getElementById('emptyState');
+      const countBadge = document.getElementById('totalCountBadge');
+
+      const totalUnits = inventoryItems.reduce((sum, item) => sum + (item.quantity || 1), 0);
+      countBadge.textContent = `${totalUnits} ${totalUnits === 1 ? t('itemSingular') : t('itemPlural')}`;
+
+      const filtered = inventoryItems
+        .filter(item => {
+          if (searchQuery && !item.name.toLowerCase().includes(searchQuery.toLowerCase())) {
+            return false;
+          }
+          const expInfo = getExpirationStatus(item.expiryDate);
+          if (currentFilter === 'expiring') return expInfo.status === 'expiring';
+          if (currentFilter === 'expired') return expInfo.status === 'expired';
+          return true;
+        })
+        .sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        document.getElementById('emptyHeading').textContent = inventoryItems.length > 0 ? t('noMatchingItems') : t('emptyHeading');
+        document.getElementById('emptySubtext').textContent = inventoryItems.length > 0 ? t('noMatchingSubtext') : t('emptySubtext');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      listEl.innerHTML = filtered.map(item => {
+        const qty = item.quantity || 1;
+        const expInfo = getExpirationStatus(item.expiryDate);
+
+        let badgeStyle = 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700';
+        let cardBorder = 'border-slate-200/80 dark:border-slate-800';
+        if (expInfo.status === 'expired') {
+          badgeStyle = 'bg-rose-100 text-rose-700 border border-rose-200 hover:bg-rose-200 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-800';
+          cardBorder = 'border-rose-200 bg-rose-50/30 dark:border-rose-900/70 dark:bg-rose-950/20';
+        } else if (expInfo.status === 'expiring') {
+          badgeStyle = 'bg-amber-100 text-amber-800 border border-amber-200 hover:bg-amber-200 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-800';
+          cardBorder = 'border-amber-200 bg-amber-50/30 dark:border-amber-900/70 dark:bg-amber-950/20';
+        } else if (expInfo.status === 'good') {
+          badgeStyle = 'bg-emerald-50 text-emerald-700 border border-emerald-200/70 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800';
+        }
+
+        const safeName = item.name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const qtyBadgeHtml = qty > 1
+          ? `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-extrabold bg-[#0d8a5c] text-white shadow-2xs shrink-0">x${qty}</span>`
+          : '';
+
+        return `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 shadow-2xs border ${cardBorder} flex items-center justify-between gap-3 animate-slide-up transition-colors">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold text-slate-900 dark:text-white text-sm sm:text-base break-words">${safeName}</span>
+                ${qtyBadgeHtml}
+              </div>
+              <div class="mt-1.5 flex items-center gap-2 flex-wrap">
+                <button type="button" data-action="edit-expiry" data-id="${item.id}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${badgeStyle}">
+                  <i data-lucide="calendar" class="w-3 h-3"></i>
+                  <span>${expInfo.label}</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <div class="flex items-center bg-slate-100 dark:bg-slate-800 rounded-xl p-0.5 border border-slate-200/70 dark:border-slate-700">
+                <button type="button" data-action="dec" data-id="${item.id}" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 font-bold transition active:scale-90" title="Decrease">
+                  <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+                </button>
+                <span class="w-6 text-center text-xs font-extrabold text-slate-800 dark:text-slate-100">${qty}</span>
+                <button type="button" data-action="inc" data-id="${item.id}" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 font-bold transition active:scale-90" title="Increase">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+              <button type="button" data-action="del" data-id="${item.id}" class="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition active:scale-90" title="Remove item">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    // --- Barcode / QR Code Scanner & Lookup ---
+    async function lookupProductName(code) {
+      if (customBarcodes[code]) {
+        return customBarcodes[code];
+      }
+
+      const cleanDigits = code.replace(/\D/g, '');
+      if (cleanDigits.length >= 8 && cleanDigits.length <= 14) {
+        try {
+          const response = await fetch(`https://world.openfoodfacts.org/api/v2/product/${cleanDigits}.json`);
+          if (response.ok) {
+            const data = await response.json();
+            if (data.status === 1 && data.product) {
+              const p = data.product;
+              const name = p.product_name_el || p.product_name || p.product_name_en || p.generic_name;
+              const brand = p.brands ? p.brands.split(',')[0].trim() : '';
+              if (name) {
+                const fullName = brand && !name.toLowerCase().includes(brand.toLowerCase())
+                  ? `${brand} ${name}`
+                  : name;
+                await saveCustomBarcodeMapping(code, fullName);
+                return fullName;
+              }
+            }
+          }
+        } catch (err) {
+          console.warn('Open Food Facts lookup failed:', err);
+        }
+      }
+
+      if (!/^\d+$/.test(code) && !code.startsWith('http') && code.length >= 2 && code.length <= 60) {
+        return code;
+      }
+
+      return null;
+    }
+
+    async function handleScannedCode(decodedText) {
+      const now = Date.now();
+      if (isProcessingScan) return;
+      if (decodedText === lastScannedCode && now - lastScanTime < 3000) return;
+
+      isProcessingScan = true;
+      lastScannedCode = decodedText;
+      lastScanTime = now;
+
+      playBeep();
+      const overlay = document.getElementById('scannerLoadingOverlay');
+      overlay.classList.remove('hidden');
+
+      try {
+        const productName = await lookupProductName(decodedText);
+        overlay.classList.add('hidden');
+
+        if (productName) {
+          await addOrStackFoodItem(productName, '', decodedText);
+        } else {
+          pendingUnknownCode = decodedText;
+          document.getElementById('scannedCodeLabel').textContent = decodedText;
+          document.getElementById('unknownModalDesc').innerHTML = t('unknownModalDesc', decodedText);
+          document.getElementById('unknownFoodNameInput').value = '';
+          document.getElementById('unknownExpiryInput').value = '';
+          document.getElementById('unknownBarcodeModal').classList.remove('hidden');
+          setTimeout(() => document.getElementById('unknownFoodNameInput').focus(), 100);
+        }
+      } finally {
+        isProcessingScan = false;
+      }
+    }
+
+    async function startScanner() {
+      const wrapper = document.getElementById('scannerWrapper');
+      const btnText = document.getElementById('scannerBtnText');
+      wrapper.classList.remove('hidden');
+      btnText.textContent = t('stopScanner');
+
+      if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode("reader");
+      }
+
+      try {
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 240, height: 160 } },
+          (decodedText) => handleScannedCode(decodedText),
+          () => {}
+        );
+        isScanning = true;
+      } catch (err) {
+        console.error('Camera error:', err);
+        showToast(t('toastCameraError'), 'error');
+        wrapper.classList.add('hidden');
+        btnText.textContent = t('startScanner');
+        isScanning = false;
+      }
+    }
+
+    async function stopScanner() {
+      const wrapper = document.getElementById('scannerWrapper');
+      const btnText = document.getElementById('scannerBtnText');
+      if (html5QrCode && isScanning) {
+        try {
+          await html5QrCode.stop();
+        } catch (e) {}
+      }
+      isScanning = false;
+      wrapper.classList.add('hidden');
+      btnText.textContent = t('startScanner');
+    }
+
+    // --- Direct List Share & Import (Offline-Friendly) ---
+    function formatListForSharing() {
+      if (inventoryItems.length === 0) return '';
+      const lines = inventoryItems.map(item => {
+        const qty = item.quantity || 1;
+        const exp = item.expiryDate ? ` [${item.expiryDate}]` : '';
+        return `• ${item.name} x${qty}${exp}`;
+      });
+      return `📦 ${currentRoomName}:\n` + lines.join('\n');
+    }
+
+    async function handleShareList() {
+      const text = formatListForSharing();
+      if (!text) {
+        showToast(t('toastListEmpty'), 'warning');
+        return;
+      }
+
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: currentRoomName, text });
+          return;
+        } catch (e) {
+          if (e.name === 'AbortError') return;
+        }
+      }
+
+      const tempInput = document.createElement('textarea');
+      tempInput.value = text;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+      showToast(t('toastListCopied'));
+    }
+
+    async function handleImportList() {
+      const rawText = document.getElementById('importListInput').value.trim();
+      if (!rawText) return;
+
+      const lines = rawText.split('\n');
+      let importedCount = 0;
+
+      for (const line of lines) {
+        let cleaned = line.trim();
+        if (!cleaned || cleaned.startsWith('📦')) continue;
+        cleaned = cleaned.replace(/^[•\-*]\s*/, '');
+
+        let expiry = '';
+        const dateMatch = cleaned.match(/\[(\d{4}-\d{2}-\d{2})\]/);
+        if (dateMatch) {
+          expiry = dateMatch[1];
+          cleaned = cleaned.replace(dateMatch[0], '').trim();
+        }
+
+        let qty = 1;
+        const qtyMatch = cleaned.match(/\s+x(\d+)$/i);
+        if (qtyMatch) {
+          qty = Math.max(1, parseInt(qtyMatch[1], 10));
+          cleaned = cleaned.replace(qtyMatch[0], '').trim();
+        }
+
+        if (cleaned) {
+          for (let i = 0; i < qty; i++) {
+            await addOrStackFoodItem(cleaned, i === 0 ? expiry : '');
+          }
+          importedCount++;
+        }
+      }
+
+      if (importedCount > 0) {
+        document.getElementById('importListInput').value = '';
+        document.getElementById('importBox').classList.add('hidden');
+        showToast(t('toastImported', importedCount));
+      } else {
+        showToast(t('toastImportEmpty'), 'warning');
+      }
+    }
+
+    // --- Event Listeners ---
+    document.getElementById('langToggleBtn').addEventListener('click', () => {
+      currentLang = currentLang === 'en' ? 'el' : 'en';
+      try {
+        localStorage.setItem('sr_lang', currentLang);
+      } catch (e) {}
+      applyLanguage();
+    });
+
+    document.getElementById('themeToggleBtn').addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      try {
+        localStorage.setItem('sr_theme', isDark ? 'dark' : 'light');
+      } catch (e) {}
+    });
+
+    document.getElementById('openSetupBtn').addEventListener('click', () => {
+      document.getElementById('setupModal').classList.remove('hidden');
+    });
+    document.getElementById('closeSetupModalBtn').addEventListener('click', () => {
+      document.getElementById('setupModal').classList.add('hidden');
+    });
+    document.getElementById('doneSetupBtn').addEventListener('click', () => {
+      document.getElementById('setupModal').classList.add('hidden');
+    });
+
+    document.getElementById('toggleScannerBtn').addEventListener('click', () => {
+      if (isScanning) stopScanner();
+      else startScanner();
+    });
+    document.getElementById('stopScannerBtn').addEventListener('click', stopScanner);
+
+    document.getElementById('manualAddForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nameInput = document.getElementById('manualNameInput');
+      const expiryInput = document.getElementById('manualExpiryInput');
+      await addOrStackFoodItem(nameInput.value, expiryInput.value);
+      nameInput.value = '';
+      expiryInput.value = '';
+      nameInput.focus();
+    });
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      renderInventory();
+    });
+
+    document.querySelectorAll('.filter-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll('.filter-pill').forEach(p => {
+          p.className = 'filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition shrink-0';
+        });
+        btn.className = 'filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#0d8a5c] text-white transition shrink-0';
+        renderInventory();
+      });
+    });
+
+    document.getElementById('inventoryList').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const id = btn.dataset.id;
+
+      if (action === 'inc') adjustItemQuantity(id, 1);
+      else if (action === 'dec') adjustItemQuantity(id, -1);
+      else if (action === 'del') deleteInventoryItem(id);
+      else if (action === 'edit-expiry') {
+        const item = inventoryItems.find(i => i.id === id);
+        if (!item) return;
+        editingExpiryItemId = id;
+        document.getElementById('editExpiryItemName').textContent = item.name;
+        document.getElementById('editExpiryDateInput').value = item.expiryDate || '';
+        document.getElementById('editExpiryModal').classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('unknownBarcodeForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('unknownFoodNameInput').value.trim();
+      const expiry = document.getElementById('unknownExpiryInput').value;
+      if (!name) return;
+
+      if (pendingUnknownCode) {
+        await saveCustomBarcodeMapping(pendingUnknownCode, name);
+      }
+      await addOrStackFoodItem(name, expiry, pendingUnknownCode);
+      document.getElementById('unknownBarcodeModal').classList.add('hidden');
+      pendingUnknownCode = '';
+    });
+
+    const closeUnknownModal = () => {
+      document.getElementById('unknownBarcodeModal').classList.add('hidden');
+      pendingUnknownCode = '';
+    };
+    document.getElementById('closeUnknownModalBtn').addEventListener('click', closeUnknownModal);
+    document.getElementById('cancelUnknownBtn').addEventListener('click', closeUnknownModal);
+
+    document.getElementById('editExpiryForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!editingExpiryItemId) return;
+      const newDate = document.getElementById('editExpiryDateInput').value;
+      await updateItemExpirationDate(editingExpiryItemId, newDate);
+      document.getElementById('editExpiryModal').classList.add('hidden');
+      editingExpiryItemId = null;
+    });
+
+    document.getElementById('clearExpiryBtn').addEventListener('click', async () => {
+      if (!editingExpiryItemId) return;
+      await updateItemExpirationDate(editingExpiryItemId, '');
+      document.getElementById('editExpiryModal').classList.add('hidden');
+      editingExpiryItemId = null;
+    });
+
+    document.getElementById('closeExpiryModalBtn').addEventListener('click', () => {
+      document.getElementById('editExpiryModal').classList.add('hidden');
+      editingExpiryItemId = null;
+    });
+
+    // Lockable Room Modal Controls
+    document.getElementById('openRoomModalBtn').addEventListener('click', () => {
+      updateRoomUI();
+      document.getElementById('roomModal').classList.remove('hidden');
+    });
+    document.getElementById('closeRoomModalBtn').addEventListener('click', () => {
+      document.getElementById('roomModal').classList.add('hidden');
+    });
+
+    document.getElementById('toggleRoomLockBtn').addEventListener('click', () => {
+      isRoomLocked = !isRoomLocked;
+      try {
+        localStorage.setItem('sr_room_locked', String(isRoomLocked));
+      } catch (e) {}
+      updateRoomUI();
+      if (!isRoomLocked) {
+        document.getElementById('roomNameInput').focus();
+      }
+    });
+
+    document.getElementById('saveRoomNameForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const newName = document.getElementById('roomNameInput').value.trim();
+      if (!newName) {
+        showToast(t('toastEnterRoomName'), 'warning');
+        return;
+      }
+
+      currentRoomName = newName;
+      currentRoomId = slugifyRoomKey(currentRoomName);
+      isRoomLocked = true;
+
+      try {
+        localStorage.setItem('sr_room_name', currentRoomName);
+        localStorage.setItem('sr_room_locked', 'true');
+      } catch (e) {}
+
+      loadLocalData();
+      updateRoomUI();
+      renderInventory();
+      if (currentUser) {
+        subscribeToRoom(currentRoomId);
+      }
+      showToast(t('toastRoomLocked', currentRoomName));
+    });
+
+    document.getElementById('shareListBtn').addEventListener('click', handleShareList);
+    document.getElementById('toggleImportBoxBtn').addEventListener('click', () => {
+      document.getElementById('importBox').classList.toggle('hidden');
+    });
+    document.getElementById('confirmImportBtn').addEventListener('click', handleImportList);
+
+    // Local Firebase Config Controls (Keeps GitHub repo completely free of API keys)
+    document.getElementById('toggleCloudConfigBtn').addEventListener('click', () => {
+      const box = document.getElementById('cloudConfigBox');
+      box.classList.toggle('hidden');
+      const existing = getStoredFirebaseConfig();
+      if (existing && !document.getElementById('firebaseConfigInput').value) {
+        document.getElementById('firebaseConfigInput').value = JSON.stringify(existing, null, 2);
+      }
+    });
+
+    document.getElementById('saveCloudConfigBtn').addEventListener('click', async () => {
+      const raw = document.getElementById('firebaseConfigInput').value;
+      const parsed = parseFirebaseConfigInput(raw);
+      if (!parsed || !parsed.apiKey || !parsed.projectId) {
+        showToast(t('toastCloudInvalid'), 'error');
+        return;
+      }
+      try {
+        localStorage.setItem('sr_firebase_config', JSON.stringify(parsed));
+      } catch (e) {}
+      firebaseConfig = parsed;
+      document.getElementById('cloudConfigStatusDesc').textContent = t('cloudConfigSavedDesc');
+      document.getElementById('cloudConfigBox').classList.add('hidden');
+      showToast(t('toastCloudSaved'));
+      await initFirebase();
+    });
+
+    document.getElementById('clearCloudConfigBtn').addEventListener('click', () => {
+      try {
+        localStorage.removeItem('sr_firebase_config');
+      } catch (e) {}
+      firebaseConfig = null;
+      currentUser = null;
+      db = null;
+      document.getElementById('firebaseConfigInput').value = '';
+      document.getElementById('cloudConfigStatusDesc').textContent = t('cloudConfigMissingDesc');
+      updateSyncStatus(false);
+      showToast(t('toastCloudCleared'), 'warning');
+    });
+
+    // Automatic Online / Offline Listeners
+    window.addEventListener('online', async () => {
+      updateSyncStatus(Boolean(currentUser));
+      if (!currentUser) {
+        await initFirebase();
+      } else {
+        await flushOfflineQueue();
+      }
+    });
+
+    window.addEventListener('offline', () => {
+      updateSyncStatus(false);
+    });
+
+    // Boot Application
+    window.addEventListener('load', () => {
+      if (window.lucide) window.lucide.createIcons();
+      applyLanguage();
+      initFirebase();
+    });
+  </script>
+</body>
+</html>
